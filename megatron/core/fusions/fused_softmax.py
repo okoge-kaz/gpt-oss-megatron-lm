@@ -139,6 +139,7 @@ class FusedScaleMaskSoftmax(nn.Module):
         mask_func: Callable,
         layer_number: int,
         scale: Optional[float] = None,
+        window_size=None,
     ):
         super(FusedScaleMaskSoftmax, self).__init__()
         self.input_in_fp16 = config.fp16
@@ -153,6 +154,7 @@ class FusedScaleMaskSoftmax(nn.Module):
         self.softmax_in_fp32 = config.attention_softmax_in_fp32
         self.layer_number = layer_number
         self.scale = scale
+        self.window_size = window_size
         self.config = config
 
         assert self.scale is None or self.softmax_in_fp32, "softmax should be in fp32 when scaled"
@@ -226,7 +228,7 @@ class FusedScaleMaskSoftmax(nn.Module):
         # Generate causal mask if not given
         sq, sk = input.size(2), input.size(3)
 
-        if is_layer_window_attention(self.config, self.layer_number):
+        if self.window_size is not None:
             mask = get_sliding_window_causal_mask(sq, sk, self.config.window_size)
         elif self.attn_mask_type == AttnMaskType.causal and mask is None and sq > 1:
             # If sq == 1 then either KV cache is used or one-element context is passed
